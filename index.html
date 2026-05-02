@@ -1,0 +1,1302 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI BG Remover — Studio</title>
+
+  <!-- AI Background Removal Library loaded dynamically -->
+
+  <style>
+    /* ========== CSS VARIABLES ========== */
+    :root {
+      --bg:        #0a0a0f;
+      --surface:   #12121a;
+      --panel:     #1a1a26;
+      --border:    #2a2a3a;
+      --accent:    #6c63ff;
+      --accent2:   #ff6584;
+      --text:      #e8e8f0;
+      --muted:     #6b6b80;
+      --success:   #4ade80;
+      --radius:    12px;
+      --font-ui:   'DM Sans', sans-serif;
+      --font-mono: 'DM Mono', monospace;
+    }
+
+    @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-ui);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    /* ========== HEADER ========== */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 28px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      backdrop-filter: blur(10px);
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.05rem;
+      font-weight: 600;
+      letter-spacing: -.02em;
+    }
+
+    .logo-icon {
+      width: 32px; height: 32px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 8px;
+      display: grid; place-items: center;
+      font-size: 16px;
+    }
+
+    .badge {
+      font-size: .65rem;
+      background: var(--accent);
+      color: #fff;
+      padding: 2px 7px;
+      border-radius: 20px;
+      font-weight: 500;
+      letter-spacing: .04em;
+    }
+
+    /* ========== LAYOUT ========== */
+    .app {
+      display: grid;
+      grid-template-columns: 280px 1fr 260px;
+      flex: 1;
+      gap: 0;
+    }
+
+    /* ========== PANEL LEFT ========== */
+    .panel-left {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      overflow-y: auto;
+    }
+
+    .section-title {
+      font-size: .65rem;
+      font-weight: 600;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    /* Upload Zone */
+    .upload-zone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 30px 16px;
+      text-align: center;
+      cursor: pointer;
+      transition: all .2s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .upload-zone:hover {
+      border-color: var(--accent);
+      background: rgba(108, 99, 255, .06);
+    }
+
+    .upload-zone.drag-over {
+      border-color: var(--accent);
+      background: rgba(108, 99, 255, .1);
+      transform: scale(1.01);
+    }
+
+    .upload-zone input[type="file"] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+    }
+
+    .upload-icon { font-size: 2rem; margin-bottom: 8px; }
+    .upload-zone p { font-size: .78rem; color: var(--muted); line-height: 1.5; }
+    .upload-zone strong { color: var(--text); font-weight: 500; }
+
+    /* Buttons */
+    .btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 10px 16px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-family: var(--font-ui);
+      font-size: .82rem;
+      font-weight: 500;
+      transition: all .18s;
+      width: 100%;
+    }
+
+    .btn:disabled { opacity: .4; cursor: not-allowed; pointer-events: none; }
+
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), #8b5cf6);
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(108,99,255,.3);
+    }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(108,99,255,.4); }
+
+    .btn-secondary {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { background: var(--border); }
+
+    .btn-success {
+      background: linear-gradient(135deg, #16a34a, #22c55e);
+      color: #fff;
+    }
+    .btn-success:hover { transform: translateY(-1px); }
+
+    .btn-danger {
+      background: var(--panel);
+      color: var(--accent2);
+      border: 1px solid rgba(255,101,132,.2);
+    }
+    .btn-danger:hover { background: rgba(255,101,132,.1); }
+
+    .btn-group { display: flex; flex-direction: column; gap: 8px; }
+
+    /* Sliders */
+    .control-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .control-label { font-size: .78rem; color: var(--muted); }
+    .control-value {
+      font-size: .72rem;
+      font-family: var(--font-mono);
+      color: var(--accent);
+      min-width: 36px;
+      text-align: right;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      background: var(--border);
+      border-radius: 99px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 14px; height: 14px;
+      background: var(--accent);
+      border-radius: 50%;
+      border: 2px solid var(--bg);
+      box-shadow: 0 0 0 2px var(--accent);
+    }
+
+    /* Color Picker */
+    .color-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+    }
+
+    .color-swatch {
+      width: 26px; height: 26px;
+      border-radius: 6px;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform .15s, border-color .15s;
+    }
+
+    .color-swatch:hover { transform: scale(1.15); }
+    .color-swatch.active { border-color: var(--text); }
+
+    .color-custom {
+      width: 26px; height: 26px;
+      border-radius: 6px;
+      border: 2px dashed var(--border);
+      cursor: pointer;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .color-custom input[type="color"] {
+      position: absolute; inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px);
+      opacity: 0; cursor: pointer;
+    }
+
+    .color-custom-icon { font-size: 12px; line-height: 22px; text-align: center; width: 100%; }
+
+    /* ========== CANVAS AREA ========== */
+    .canvas-area {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background:
+        radial-gradient(ellipse at 20% 80%, rgba(108,99,255,.04) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 20%, rgba(255,101,132,.04) 0%, transparent 50%),
+        var(--bg);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow:
+        0 0 0 1px var(--border),
+        0 24px 80px rgba(0,0,0,.6),
+        0 0 60px rgba(108,99,255,.05);
+    }
+
+    /* Checkerboard behind canvas for transparency viz */
+    .canvas-wrap::before {
+      content: '';
+      position: absolute; inset: 0;
+      background-image:
+        linear-gradient(45deg, #1e1e2e 25%, transparent 25%),
+        linear-gradient(-45deg, #1e1e2e 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #1e1e2e 75%),
+        linear-gradient(-45deg, transparent 75%, #1e1e2e 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
+      background-color: #14141f;
+      z-index: 0;
+    }
+
+    #mainCanvas {
+      position: relative;
+      z-index: 1;
+      display: block;
+      cursor: grab;
+    }
+
+    #mainCanvas:active { cursor: grabbing; }
+
+    /* Loading overlay */
+    .loading-overlay {
+      position: absolute; inset: 0;
+      background: rgba(10,10,15,.85);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      z-index: 50;
+      backdrop-filter: blur(4px);
+      border-radius: 16px;
+    }
+
+    .loading-overlay.active { display: flex; }
+
+    .spinner {
+      width: 44px; height: 44px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .8s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .loading-text { font-size: .85rem; color: var(--muted); }
+    .loading-pct  { font-family: var(--font-mono); font-size: 1.6rem; color: var(--text); font-weight: 500; }
+
+    /* Zoom indicator */
+    .zoom-hud {
+      position: absolute;
+      bottom: 14px; left: 50%;
+      transform: translateX(-50%);
+      background: rgba(18,18,26,.9);
+      border: 1px solid var(--border);
+      border-radius: 99px;
+      padding: 4px 14px;
+      font-size: .72rem;
+      font-family: var(--font-mono);
+      color: var(--muted);
+      backdrop-filter: blur(8px);
+      z-index: 10;
+    }
+
+    .zoom-hud span { color: var(--text); }
+
+    /* Keyboard hint */
+    .kb-hint {
+      margin-top: 14px;
+      display: flex;
+      gap: 14px;
+      font-size: .68rem;
+      color: var(--muted);
+    }
+
+    .kb-hint kbd {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-family: var(--font-mono);
+      font-size: .65rem;
+      color: var(--text);
+    }
+
+    /* ========== PANEL RIGHT ========== */
+    .panel-right {
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      overflow-y: auto;
+    }
+
+    /* Layers */
+    .layer-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      background: var(--panel);
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      margin-bottom: 6px;
+    }
+
+    .layer-thumb {
+      width: 36px; height: 36px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      overflow: hidden;
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    .layer-thumb.checker {
+      background-image:
+        linear-gradient(45deg, #2a2a3a 25%, transparent 25%),
+        linear-gradient(-45deg, #2a2a3a 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #2a2a3a 75%),
+        linear-gradient(-45deg, transparent 75%, #2a2a3a 75%);
+      background-size: 8px 8px;
+      background-position: 0 0, 0 4px, 4px -4px, -4px 0px;
+      background-color: #1a1a26;
+    }
+
+    .layer-thumb img {
+      width: 100%; height: 100%; object-fit: cover;
+    }
+
+    .layer-info { flex: 1; overflow: hidden; }
+    .layer-name { font-size: .78rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .layer-sub  { font-size: .68rem; color: var(--muted); }
+
+    .layer-vis {
+      background: none; border: none; cursor: pointer;
+      color: var(--muted); font-size: 14px; padding: 4px;
+      border-radius: 4px; transition: color .15s;
+    }
+    .layer-vis:hover { color: var(--text); }
+    .layer-vis.hidden { opacity: .3; }
+
+    /* Preview tabs */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      background: var(--panel);
+      border-radius: 8px;
+      padding: 4px;
+    }
+
+    .tab {
+      flex: 1;
+      padding: 6px;
+      border-radius: 6px;
+      border: none;
+      background: none;
+      color: var(--muted);
+      font-family: var(--font-ui);
+      font-size: .72rem;
+      cursor: pointer;
+      transition: all .15s;
+    }
+
+    .tab.active {
+      background: var(--border);
+      color: var(--text);
+    }
+
+    .preview-box {
+      aspect-ratio: 1;
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      position: relative;
+    }
+
+    .preview-box img, .preview-box canvas {
+      width: 100%; height: 100%; object-fit: contain;
+    }
+
+    .preview-placeholder {
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      color: var(--muted); font-size: .75rem; text-align: center; padding: 12px;
+    }
+
+    /* Info stats */
+    .stat-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .stat-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+
+    .stat-label { font-size: .65rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    .stat-value { font-size: .88rem; font-family: var(--font-mono); color: var(--text); margin-top: 2px; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px; left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 20px;
+      font-size: .82rem;
+      box-shadow: 0 8px 32px rgba(0,0,0,.5);
+      transition: transform .3s cubic-bezier(.34,1.56,.64,1);
+      z-index: 999;
+      white-space: nowrap;
+    }
+
+    .toast.show { transform: translateX(-50%) translateY(0); }
+
+    /* Separator */
+    .sep { border: none; border-top: 1px solid var(--border); margin: 0; }
+
+    /* Progress bar */
+    .progress-bar {
+      width: 100%;
+      height: 3px;
+      background: var(--border);
+      border-radius: 99px;
+      overflow: hidden;
+      margin-top: 8px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      border-radius: 99px;
+      transition: width .2s;
+      width: 0%;
+    }
+
+    /* Responsive */
+    @media (max-width: 900px) {
+      .app { grid-template-columns: 220px 1fr; }
+      .panel-right { display: none; }
+    }
+
+    @media (max-width: 600px) {
+      .app { grid-template-columns: 1fr; }
+      .panel-left { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ======= HEADER ======= -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">✦</div>
+    AI BG Remover
+    <span class="badge">STUDIO</span>
+  </div>
+  <div style="font-size:.72rem; color:var(--muted);">Powered by <code style="font-family:var(--font-mono);color:var(--accent);">HuggingFace Transformers.js</code></div>
+</header>
+
+<!-- ======= MAIN APP ======= -->
+<div class="app">
+
+  <!-- ===== LEFT PANEL ===== -->
+  <aside class="panel-left">
+
+    <!-- Upload -->
+    <div>
+      <div class="section-title">📁 Sumber Gambar</div>
+      <div class="upload-zone" id="uploadZone" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)">
+        <input type="file" id="fileInput" accept="image/*" onchange="handleUpload(event)" />
+        <div class="upload-icon">🖼️</div>
+        <p><strong>Klik atau seret gambar</strong><br/>JPG, PNG, WEBP · Maks 20MB</p>
+      </div>
+    </div>
+
+    <hr class="sep" />
+
+    <!-- Actions -->
+    <div>
+      <div class="section-title">⚡ Aksi</div>
+      <div class="btn-group">
+        <button class="btn btn-primary" id="btnRemoveBg" onclick="removeBg()" disabled>
+          ✨ Remove Background
+        </button>
+        <button class="btn btn-success" id="btnDownload" onclick="downloadImage()" disabled>
+          ⬇ Download PNG
+        </button>
+        <button class="btn btn-danger" onclick="resetCanvas()">
+          ↺ Reset Canvas
+        </button>
+      </div>
+    </div>
+
+    <hr class="sep" />
+
+    <!-- Transform -->
+    <div>
+      <div class="section-title">🎛 Transform</div>
+
+      <!-- Zoom -->
+      <div class="control-row">
+        <span class="control-label">Zoom</span>
+        <span class="control-value" id="zoomVal">100%</span>
+      </div>
+      <input type="range" id="zoomSlider" min="10" max="300" value="100" oninput="setZoom(this.value)" />
+
+      <div style="display:flex;gap:6px;margin-top:8px;">
+        <button class="btn btn-secondary" style="padding:6px" onclick="changeZoom(-20)">−</button>
+        <button class="btn btn-secondary" style="padding:6px" onclick="changeZoom(20)">+</button>
+        <button class="btn btn-secondary" style="flex:1;padding:6px;font-size:.72rem" onclick="fitToCanvas()">Fit</button>
+      </div>
+
+      <!-- Rotation -->
+      <div class="control-row" style="margin-top:16px">
+        <span class="control-label">Rotasi</span>
+        <span class="control-value" id="rotateVal">0°</span>
+      </div>
+      <input type="range" id="rotateSlider" min="-180" max="180" value="0" oninput="setRotation(this.value)" />
+      <div style="display:flex;gap:6px;margin-top:8px;">
+        <button class="btn btn-secondary" style="flex:1;padding:6px;font-size:.72rem" onclick="rotate(-90)">↺ 90°</button>
+        <button class="btn btn-secondary" style="flex:1;padding:6px;font-size:.72rem" onclick="rotate(90)">↻ 90°</button>
+      </div>
+
+      <!-- Opacity -->
+      <div class="control-row" style="margin-top:16px">
+        <span class="control-label">Opacity Gambar</span>
+        <span class="control-value" id="opacityVal">100%</span>
+      </div>
+      <input type="range" id="opacitySlider" min="0" max="100" value="100" oninput="setOpacity(this.value)" />
+    </div>
+
+    <hr class="sep" />
+
+    <!-- Background Color -->
+    <div>
+      <div class="section-title">🎨 Background Layer</div>
+      <div class="color-row">
+        <div class="color-swatch active" style="background:#00000000;border:2px dashed #4a4a5a" title="Transparan" onclick="setBgColor('transparent', this)">
+        </div>
+        <div class="color-swatch" style="background:#ffffff" title="Putih" onclick="setBgColor('#ffffff', this)"></div>
+        <div class="color-swatch" style="background:#0a0a0f" title="Hitam" onclick="setBgColor('#0a0a0f', this)"></div>
+        <div class="color-swatch" style="background:#1e3a5f" title="Biru Gelap" onclick="setBgColor('#1e3a5f', this)"></div>
+        <div class="color-swatch" style="background:#2d1b69" title="Ungu" onclick="setBgColor('#2d1b69', this)"></div>
+        <div class="color-swatch" style="background:#1a2e1a" title="Hijau" onclick="setBgColor('#1a2e1a', this)"></div>
+        <div class="color-swatch" style="background:#3d1a1a" title="Merah" onclick="setBgColor('#3d1a1a', this)"></div>
+        <div class="color-custom" title="Custom">
+          <div class="color-custom-icon">+</div>
+          <input type="color" id="customColor" oninput="setBgColor(this.value, null)" />
+        </div>
+      </div>
+    </div>
+
+  </aside>
+
+  <!-- ===== CANVAS AREA ===== -->
+  <main class="canvas-area">
+    <div class="canvas-wrap" id="canvasWrap">
+      <!-- Loading Overlay -->
+      <div class="loading-overlay" id="loadingOverlay">
+        <div class="spinner"></div>
+        <div class="loading-pct" id="loadingPct">0%</div>
+        <div class="loading-text" id="loadingText">Menginisialisasi model AI…</div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+      </div>
+
+      <canvas id="mainCanvas" width="500" height="600"
+        onmousedown="startDrag(event)"
+        onmousemove="onDrag(event)"
+        onmouseup="endDrag()"
+        onmouseleave="endDrag()"
+        onwheel="onWheel(event)">
+      </canvas>
+    </div>
+
+    <!-- Zoom HUD -->
+    <div class="zoom-hud">Zoom: <span id="zoomHud">100%</span> · Drag untuk pindah · Scroll untuk zoom</div>
+
+    <!-- Keyboard hints -->
+    <div class="kb-hint">
+      <span><kbd>Scroll</kbd> Zoom</span>
+      <span><kbd>Drag</kbd> Geser</span>
+      <span><kbd>R</kbd> Reset view</span>
+    </div>
+  </main>
+
+  <!-- ===== RIGHT PANEL ===== -->
+  <aside class="panel-right">
+
+    <!-- Layers -->
+    <div>
+      <div class="section-title">📑 Layers</div>
+
+      <!-- Image layer -->
+      <div class="layer-item">
+        <div class="layer-thumb checker" id="layerThumb">
+          <img id="layerPreviewImg" src="" style="display:none" />
+        </div>
+        <div class="layer-info">
+          <div class="layer-name">Image Layer</div>
+          <div class="layer-sub" id="layerSubText">Belum ada gambar</div>
+        </div>
+        <button class="layer-vis" id="imgVisBtn" onclick="toggleImgLayer()" title="Toggle visibility">👁</button>
+      </div>
+
+      <!-- Background layer -->
+      <div class="layer-item">
+        <div class="layer-thumb" id="bgLayerThumb" style="background:transparent;border:2px dashed #4a4a5a"></div>
+        <div class="layer-info">
+          <div class="layer-name">Background Layer</div>
+          <div class="layer-sub">Warna custom</div>
+        </div>
+        <button class="layer-vis" id="bgVisBtn" onclick="toggleBgLayer()" title="Toggle visibility">👁</button>
+      </div>
+    </div>
+
+    <hr class="sep" />
+
+    <!-- Preview before/after -->
+    <div>
+      <div class="section-title">🔍 Preview</div>
+      <div class="tabs">
+        <button class="tab active" onclick="switchTab('before', this)">Sebelum</button>
+        <button class="tab" onclick="switchTab('after', this)">Sesudah</button>
+      </div>
+      <div class="preview-box" style="margin-top:10px">
+        <img id="previewBefore" src="" style="display:none; width:100%;height:100%;object-fit:contain;" />
+        <canvas id="previewAfter" style="display:none; width:100%;height:100%;"></canvas>
+        <div class="preview-placeholder" id="previewPlaceholder">Upload gambar untuk melihat preview</div>
+      </div>
+    </div>
+
+    <hr class="sep" />
+
+    <!-- Info -->
+    <div>
+      <div class="section-title">📊 Info</div>
+      <div class="stat-grid">
+        <div class="stat-box">
+          <div class="stat-label">Lebar</div>
+          <div class="stat-value" id="statW">—</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Tinggi</div>
+          <div class="stat-value" id="statH">—</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Format</div>
+          <div class="stat-value" id="statFmt">—</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Status</div>
+          <div class="stat-value" id="statStatus" style="color:var(--muted)">idle</div>
+        </div>
+      </div>
+    </div>
+
+  </aside>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<!-- ======= JAVASCRIPT ======= -->
+<script>
+  // ========== STATE ==========
+  const state = {
+    originalImage: null,      // HTMLImageElement (original)
+    resultImage: null,        // HTMLImageElement (after bg removal)
+    bgColor: 'transparent',   // background layer color
+    imgVisible: true,
+    bgVisible: true,
+    zoom: 1,
+    rotation: 0,
+    opacity: 1,
+    offsetX: 0,
+    offsetY: 0,
+    dragging: false,
+    dragStartX: 0,
+    dragStartY: 0,
+    previewTab: 'before',
+  };
+
+  const canvas   = document.getElementById('mainCanvas');
+  const ctx      = canvas.getContext('2d');
+
+  // ========== KEYBOARD ==========
+  document.addEventListener('keydown', e => {
+    if (e.key === 'r' || e.key === 'R') {
+      state.zoom = 1; state.offsetX = 0; state.offsetY = 0;
+      syncControls(); drawCanvas();
+    }
+  });
+
+  // ========== UPLOAD ==========
+  function handleUpload(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (file.size > 20 * 1024 * 1024) { showToast('⚠️ File terlalu besar (maks 20MB)'); return; }
+    loadFile(file);
+  }
+
+  function loadFile(file) {
+    const reader = new FileReader();
+    reader.onload = ev => {
+      const img = new Image();
+      img.onload = () => {
+        state.originalImage = img;
+        state.resultImage = null;
+
+        // reset transform
+        state.zoom = 1; state.rotation = 0; state.opacity = 1;
+        state.offsetX = 0; state.offsetY = 0;
+        fitToCanvas();
+
+        // update UI
+        document.getElementById('btnRemoveBg').disabled = false;
+        document.getElementById('btnDownload').disabled = true;
+        updateStats(img, file.name);
+        updateLayerThumb(img);
+        updatePreviewBefore(img);
+        setStatus('ready');
+        drawCanvas();
+        showToast('✅ Gambar berhasil dimuat');
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // Drag & drop
+  function handleDragOver(e) {
+    e.preventDefault();
+    document.getElementById('uploadZone').classList.add('drag-over');
+  }
+
+  function handleDragLeave() {
+    document.getElementById('uploadZone').classList.remove('drag-over');
+  }
+
+  function handleDrop(e) {
+    e.preventDefault();
+    document.getElementById('uploadZone').classList.remove('drag-over');
+    const file = e.dataTransfer.files[0];
+    if (file && file.type.startsWith('image/')) loadFile(file);
+    else showToast('⚠️ File bukan gambar');
+  }
+
+  // ========== REMOVE BACKGROUND ==========
+  // Engine: @huggingface/transformers + briaai/RMBG-1.4
+  // Works on Netlify dengan header COEP/COOP yang sudah diset
+  let _segPipeline = null;
+
+  async function removeBg() {
+    if (!state.originalImage) { showToast('⚠️ Upload gambar dulu!'); return; }
+
+    const overlay = document.getElementById('loadingOverlay');
+    const pctEl   = document.getElementById('loadingPct');
+    const txtEl   = document.getElementById('loadingText');
+    const fill    = document.getElementById('progressFill');
+
+    const setProgress = (pct, msg) => {
+      pctEl.textContent = Math.round(pct) + '%';
+      fill.style.width  = Math.round(pct) + '%';
+      if (msg) txtEl.textContent = msg;
+    };
+
+    overlay.classList.add('active');
+    setProgress(0, 'Memulai…');
+    setStatus('processing…');
+    document.getElementById('btnRemoveBg').disabled = true;
+
+    try {
+      // ── 1. Import Transformers.js ────────────────────────────────────────
+      setProgress(3, 'Memuat Transformers.js…');
+      const TRANSFORMERS_URL = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.3.3/dist/transformers.min.js';
+      const { pipeline, env, RawImage } = await import(TRANSFORMERS_URL);
+
+      // Konfigurasi backend WASM (tidak perlu GPU)
+      env.backends.onnx.wasm.proxy = false;
+      // Cache model di browser IndexedDB
+      env.useBrowserCache = true;
+      env.allowLocalModels = false;
+
+      // ── 2. Load model RMBG-1.4 (di-cache setelah pertama kali) ──────────
+      if (!_segPipeline) {
+        setProgress(8, 'Memuat model AI — pertama kali ±2 menit, lalu ter-cache…');
+
+        _segPipeline = await pipeline(
+          'image-segmentation',
+          'briaai/RMBG-1.4',
+          {
+            progress_callback: ({ status, progress, file }) => {
+              if (status === 'downloading') {
+                const pct = 8 + Math.round((progress || 0) * 0.70); // 8% → 78%
+                setProgress(pct, `Mengunduh model: ${(file || '').split('/').pop()}`);
+              } else if (status === 'loading') {
+                setProgress(80, 'Memuat model ke memori…');
+              }
+            },
+          }
+        );
+      }
+
+      // ── 3. Siapkan gambar (resize jika > 1024px untuk kecepatan) ─────────
+      setProgress(82, 'Menyiapkan gambar…');
+
+      const MAX_SIZE = 1024;
+      let W = state.originalImage.naturalWidth;
+      let H = state.originalImage.naturalHeight;
+      const scale = Math.min(1, MAX_SIZE / Math.max(W, H));
+      const rW = Math.round(W * scale);
+      const rH = Math.round(H * scale);
+
+      const tmpC = document.createElement('canvas');
+      tmpC.width = rW; tmpC.height = rH;
+      tmpC.getContext('2d').drawImage(state.originalImage, 0, 0, rW, rH);
+      const dataURL = tmpC.toDataURL('image/png');
+
+      // ── 4. Jalankan segmentasi ───────────────────────────────────────────
+      setProgress(86, 'AI sedang menghapus background…');
+      const results = await _segPipeline(dataURL, { subtask: 'instance' });
+
+      if (!results || !results[0] || !results[0].mask) {
+        throw new Error('Model tidak mengembalikan mask. Coba gambar lain.');
+      }
+
+      // ── 5. Terapkan mask ke gambar ASLI (ukuran penuh) ───────────────────
+      setProgress(93, 'Menerapkan transparansi…');
+
+      const outC = document.createElement('canvas');
+      outC.width = W; outC.height = H;
+      const outCtx = outC.getContext('2d');
+      outCtx.drawImage(state.originalImage, 0, 0, W, H);
+
+      const imgData  = outCtx.getImageData(0, 0, W, H);
+      const px       = imgData.data;
+
+      // Scale mask ke ukuran original
+      const mask     = results[0].mask; // ImageData dari model
+      const mC       = document.createElement('canvas');
+      mC.width = mask.width; mC.height = mask.height;
+      mC.getContext('2d').putImageData(mask, 0, 0);
+
+      const smC = document.createElement('canvas');
+      smC.width = W; smC.height = H;
+      smC.getContext('2d').drawImage(mC, 0, 0, W, H);
+      const maskPx = smC.getContext('2d').getImageData(0, 0, W, H).data;
+
+      // Set alpha channel dari mask (grayscale R-channel)
+      for (let i = 0; i < px.length >>> 2; i++) {
+        px[(i << 2) + 3] = maskPx[i << 2]; // R → alpha
+      }
+      outCtx.putImageData(imgData, 0, 0);
+
+      // ── 6. Finalisasi ────────────────────────────────────────────────────
+      setProgress(98, 'Selesai…');
+
+      outC.toBlob(blob => {
+        const url = URL.createObjectURL(blob);
+        const img = new Image();
+        img.onload = () => {
+          state.resultImage = img;
+          overlay.classList.remove('active');
+          document.getElementById('btnRemoveBg').disabled = false;
+          document.getElementById('btnDownload').disabled = false;
+          setProgress(100);
+          setStatus('done ✓');
+          drawCanvas();
+          updateLayerThumb(img);
+          updatePreviewAfter();
+          showToast('🎉 Background berhasil dihapus!');
+        };
+        img.onerror = () => {
+          overlay.classList.remove('active');
+          document.getElementById('btnRemoveBg').disabled = false;
+          setStatus('error');
+          showToast('❌ Gagal merender hasil.');
+        };
+        img.src = url;
+      }, 'image/png');
+
+    } catch (err) {
+      overlay.classList.remove('active');
+      document.getElementById('btnRemoveBg').disabled = false;
+      setStatus('error');
+      console.error('[AI BG Remover]', err);
+
+      let msg = err.message || 'Terjadi kesalahan.';
+      if (/fetch|network|Failed to fetch/i.test(msg)) {
+        msg = '❌ Koneksi gagal. Pastikan internet aktif lalu coba lagi.';
+      } else if (/SharedArrayBuffer|COEP|COOP/i.test(msg)) {
+        msg = '❌ Header keamanan belum aktif. Pastikan sudah deploy ke Netlify (bukan file://).';
+      } else if (/out of memory|OOM/i.test(msg)) {
+        msg = '❌ Memori kurang. Coba gambar ukuran lebih kecil.';
+      }
+      showToast(msg);
+    }
+  }
+
+    // ========== DRAW CANVAS ==========
+  function drawCanvas() {
+    const W = canvas.width;
+    const H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+
+    const img = state.resultImage || state.originalImage;
+    if (!img) return;
+
+    const imgW = img.naturalWidth;
+    const imgH = img.naturalHeight;
+
+    // ---- Background Layer ----
+    if (state.bgVisible && state.bgColor !== 'transparent') {
+      ctx.fillStyle = state.bgColor;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // ---- Image Layer ----
+    if (state.imgVisible) {
+      ctx.save();
+
+      // Pindah ke tengah canvas + offset drag
+      ctx.translate(W / 2 + state.offsetX, H / 2 + state.offsetY);
+
+      // Rotasi
+      ctx.rotate((state.rotation * Math.PI) / 180);
+
+      // Zoom
+      ctx.scale(state.zoom, state.zoom);
+
+      // Opacity
+      ctx.globalAlpha = state.opacity;
+
+      // Gambar di-center
+      ctx.drawImage(img, -imgW / 2, -imgH / 2, imgW, imgH);
+
+      ctx.restore();
+    }
+
+    // Update preview after tab jika aktif
+    if (state.previewTab === 'after' && state.resultImage) {
+      updatePreviewAfter();
+    }
+  }
+
+  // ========== DOWNLOAD ==========
+  function downloadImage() {
+    if (!state.resultImage) { showToast('⚠️ Hapus background dulu!'); return; }
+
+    // Buat canvas bersih ukuran gambar asli (transparan)
+    const dl = document.createElement('canvas');
+    dl.width  = state.resultImage.naturalWidth;
+    dl.height = state.resultImage.naturalHeight;
+    const dlCtx = dl.getContext('2d');
+
+    if (state.bgColor !== 'transparent') {
+      dlCtx.fillStyle = state.bgColor;
+      dlCtx.fillRect(0, 0, dl.width, dl.height);
+    }
+
+    dlCtx.globalAlpha = state.opacity;
+    dlCtx.drawImage(state.resultImage, 0, 0);
+
+    const link = document.createElement('a');
+    link.download = 'result-nobg.png';
+    link.href = dl.toDataURL('image/png');
+    link.click();
+    showToast('⬇️ File berhasil didownload!');
+  }
+
+  // ========== DRAG ==========
+  function startDrag(e) {
+    state.dragging = true;
+    state.dragStartX = e.clientX - state.offsetX;
+    state.dragStartY = e.clientY - state.offsetY;
+  }
+
+  function onDrag(e) {
+    if (!state.dragging) return;
+    state.offsetX = e.clientX - state.dragStartX;
+    state.offsetY = e.clientY - state.dragStartY;
+    drawCanvas();
+  }
+
+  function endDrag() { state.dragging = false; }
+
+  // ========== ZOOM ==========
+  function onWheel(e) {
+    e.preventDefault();
+    const delta = e.deltaY < 0 ? 10 : -10;
+    changeZoom(delta);
+  }
+
+  function changeZoom(delta) {
+    state.zoom = Math.max(.1, Math.min(5, state.zoom + delta / 100));
+    syncControls();
+    drawCanvas();
+  }
+
+  function setZoom(val) {
+    state.zoom = val / 100;
+    syncControls();
+    drawCanvas();
+  }
+
+  function fitToCanvas() {
+    if (!state.originalImage) return;
+    const imgW = state.originalImage.naturalWidth;
+    const imgH = state.originalImage.naturalHeight;
+    const scaleX = canvas.width  / imgW;
+    const scaleY = canvas.height / imgH;
+    state.zoom = Math.min(scaleX, scaleY) * .9;
+    state.offsetX = 0; state.offsetY = 0;
+    syncControls();
+    drawCanvas();
+  }
+
+  // ========== ROTATION ==========
+  function setRotation(val) {
+    state.rotation = parseInt(val);
+    syncControls();
+    drawCanvas();
+  }
+
+  function rotate(deg) {
+    state.rotation = (state.rotation + deg + 360) % 360;
+    document.getElementById('rotateSlider').value = state.rotation > 180 ? state.rotation - 360 : state.rotation;
+    syncControls();
+    drawCanvas();
+  }
+
+  // ========== OPACITY ==========
+  function setOpacity(val) {
+    state.opacity = val / 100;
+    syncControls();
+    drawCanvas();
+  }
+
+  // ========== BACKGROUND COLOR ==========
+  function setBgColor(color, el) {
+    state.bgColor = color;
+
+    // Update swatch active state
+    document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('active'));
+    if (el) el.classList.add('active');
+
+    // Update bg layer thumb
+    const thumb = document.getElementById('bgLayerThumb');
+    if (color === 'transparent') {
+      thumb.style.background = 'transparent';
+      thumb.style.border = '2px dashed #4a4a5a';
+    } else {
+      thumb.style.background = color;
+      thumb.style.border = '1px solid var(--border)';
+    }
+
+    drawCanvas();
+  }
+
+  // ========== LAYER TOGGLE ==========
+  function toggleImgLayer() {
+    state.imgVisible = !state.imgVisible;
+    const btn = document.getElementById('imgVisBtn');
+    btn.classList.toggle('hidden', !state.imgVisible);
+    drawCanvas();
+  }
+
+  function toggleBgLayer() {
+    state.bgVisible = !state.bgVisible;
+    const btn = document.getElementById('bgVisBtn');
+    btn.classList.toggle('hidden', !state.bgVisible);
+    drawCanvas();
+  }
+
+  // ========== RESET ==========
+  function resetCanvas() {
+    state.originalImage = null;
+    state.resultImage = null;
+    state.zoom = 1; state.rotation = 0; state.opacity = 1;
+    state.offsetX = 0; state.offsetY = 0;
+    state.bgColor = 'transparent';
+    state.imgVisible = true; state.bgVisible = true;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    document.getElementById('btnRemoveBg').disabled = true;
+    document.getElementById('btnDownload').disabled = true;
+    document.getElementById('fileInput').value = '';
+    document.getElementById('layerPreviewImg').style.display = 'none';
+    document.getElementById('layerSubText').textContent = 'Belum ada gambar';
+    document.getElementById('previewBefore').style.display = 'none';
+    document.getElementById('previewAfter').style.display = 'none';
+    document.getElementById('previewPlaceholder').style.display = 'flex';
+    document.querySelectorAll('.color-swatch')[0].classList.add('active');
+
+    syncControls();
+    setStatus('idle');
+    updateStats(null, null);
+    showToast('↺ Canvas di-reset');
+  }
+
+  // ========== PREVIEW ==========
+  function updatePreviewBefore(img) {
+    const el = document.getElementById('previewBefore');
+    el.src = img.src;
+    el.style.display = state.previewTab === 'before' ? 'block' : 'none';
+    document.getElementById('previewPlaceholder').style.display = 'none';
+  }
+
+  function updatePreviewAfter() {
+    const cvs = document.getElementById('previewAfter');
+    if (!state.resultImage) return;
+    cvs.width  = state.resultImage.naturalWidth;
+    cvs.height = state.resultImage.naturalHeight;
+    const c = cvs.getContext('2d');
+    c.clearRect(0, 0, cvs.width, cvs.height);
+    if (state.bgColor !== 'transparent') {
+      c.fillStyle = state.bgColor;
+      c.fillRect(0, 0, cvs.width, cvs.height);
+    }
+    c.drawImage(state.resultImage, 0, 0);
+    if (state.previewTab === 'after') {
+      cvs.style.display = 'block';
+      document.getElementById('previewBefore').style.display = 'none';
+    }
+  }
+
+  function switchTab(tab, btn) {
+    state.previewTab = tab;
+    document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+
+    const before = document.getElementById('previewBefore');
+    const after  = document.getElementById('previewAfter');
+    const ph     = document.getElementById('previewPlaceholder');
+
+    if (!state.originalImage) { ph.style.display = 'flex'; before.style.display = 'none'; after.style.display = 'none'; return; }
+
+    if (tab === 'before') {
+      before.style.display = 'block';
+      after.style.display = 'none';
+      ph.style.display = 'none';
+    } else {
+      before.style.display = 'none';
+      if (state.resultImage) {
+        updatePreviewAfter();
+        after.style.display = 'block';
+        ph.style.display = 'none';
+      } else {
+        after.style.display = 'none';
+        ph.style.display = 'flex';
+        ph.textContent = 'Hapus background dulu';
+      }
+    }
+  }
+
+  // ========== HELPERS ==========
+  function syncControls() {
+    const z = Math.round(state.zoom * 100);
+    document.getElementById('zoomVal').textContent  = z + '%';
+    document.getElementById('zoomHud').textContent  = z + '%';
+    document.getElementById('zoomSlider').value     = z;
+    document.getElementById('rotateVal').textContent = state.rotation + '°';
+    document.getElementById('rotateSlider').value   = state.rotation;
+    document.getElementById('opacityVal').textContent = Math.round(state.opacity * 100) + '%';
+    document.getElementById('opacitySlider').value  = Math.round(state.opacity * 100);
+  }
+
+  function updateStats(img, filename) {
+    document.getElementById('statW').textContent   = img ? img.naturalWidth + 'px' : '—';
+    document.getElementById('statH').textContent   = img ? img.naturalHeight + 'px' : '—';
+    const ext = filename ? filename.split('.').pop().toUpperCase() : '—';
+    document.getElementById('statFmt').textContent = ext;
+  }
+
+  function setStatus(s) {
+    const el = document.getElementById('statStatus');
+    el.textContent = s;
+    el.style.color = s === 'done ✓' ? 'var(--success)' : s === 'error' ? 'var(--accent2)' : s === 'processing…' ? 'var(--accent)' : 'var(--muted)';
+  }
+
+  function updateLayerThumb(img) {
+    const thumb = document.getElementById('layerPreviewImg');
+    thumb.src = img.src || img.currentSrc;
+    thumb.style.display = 'block';
+    document.getElementById('layerSubText').textContent = img.naturalWidth + '×' + img.naturalHeight;
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 2800);
+  }
+
+  // Init
+  syncControls();
+</script>
+</body>
+</html>
